@@ -2,9 +2,9 @@ import { createWorkflow, createStep } from "../inngest";
 import { z } from "zod";
 import { getWeatherTool } from "../tools/weatherTool";
 import { getTyphoonAlertTool } from "../tools/typhoonAlertTool";
+import { postToFacebookTool } from "../tools/facebookPostTool";
 import { RuntimeContext } from "@mastra/core/di";
-import { generateText } from "ai"
-;
+import { generateText } from "ai";
 import { openai } from "@ai-sdk/openai";
 
 const runtimeContext = new RuntimeContext();
@@ -189,6 +189,46 @@ Stay safe and have a great day! 💙
   },
 });
 
+// Step 4: Post to Facebook
+const postToFacebookStep = createStep({
+  id: "post-to-facebook",
+  description: "Post the generated weather forecast to Facebook Page",
+  inputSchema: z.object({
+    facebookPost: z.string(),
+  }),
+  outputSchema: z.object({
+    facebookPost: z.string(),
+    posted: z.boolean(),
+    postId: z.string().optional(),
+    error: z.string().optional(),
+  }),
+  execute: async ({ inputData, mastra }) => {
+    const logger = mastra?.getLogger();
+    const { facebookPost } = inputData;
+    
+    logger?.info("📘 [Step 4] Posting to Facebook");
+
+    const result = await postToFacebookTool.execute({
+      context: { message: facebookPost },
+      runtimeContext,
+      mastra,
+    });
+
+    if (result.success) {
+      logger?.info("✅ [Step 4] Successfully posted to Facebook", { postId: result.postId });
+    } else {
+      logger?.error("❌ [Step 4] Failed to post to Facebook", { error: result.error });
+    }
+
+    return {
+      facebookPost,
+      posted: result.success,
+      postId: result.postId,
+      error: result.error,
+    };
+  },
+});
+
 // Create the workflow
 export const weatherPostWorkflow = createWorkflow({
   id: "weather-post-workflow",
@@ -196,9 +236,13 @@ export const weatherPostWorkflow = createWorkflow({
   inputSchema: z.object({}),
   outputSchema: z.object({
     facebookPost: z.string(),
+    posted: z.boolean(),
+    postId: z.string().optional(),
+    error: z.string().optional(),
   }),
 })
   .then(fetchWeatherStep)
   .then(checkTyphoonAlertsStep)
   .then(generateFacebookPostStep)
+  .then(postToFacebookStep)
   .commit();

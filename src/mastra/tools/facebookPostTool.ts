@@ -20,52 +20,17 @@ export const postToFacebookTool = createTool({
     logger?.info("📝 [FacebookPostTool] Message length:", { length: message.length });
 
     const pageId = process.env.FACEBOOK_PAGE_ID;
-    const userAccessToken = process.env.FACEBOOK_USER_ACCESS_TOKEN;
+    const pageAccessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
-    if (!pageId || !userAccessToken) {
+    if (!pageId || !pageAccessToken) {
       logger?.error("❌ [FacebookPostTool] Missing Facebook credentials");
       return {
         success: false,
-        error: "Missing Facebook Page ID or User Access Token",
+        error: "Missing Facebook Page ID or Page Access Token",
       };
     }
 
     try {
-      // Step 1: Get Page Access Token from User Access Token
-      logger?.info("🔑 [FacebookPostTool] Converting user token to page token");
-      
-      const tokenResponse = await fetch(
-        `https://graph.facebook.com/v19.0/${pageId}?fields=access_token&access_token=${userAccessToken}`
-      );
-
-      const tokenData = await tokenResponse.json();
-
-      if (!tokenResponse.ok || !tokenData.access_token) {
-        logger?.error("❌ [FacebookPostTool] Failed to get page access token", {
-          status: tokenResponse.status,
-          error: tokenData,
-        });
-        return {
-          success: false,
-          error: tokenData.error?.message || "Failed to retrieve page access token",
-        };
-      }
-
-      const pageAccessToken = tokenData.access_token;
-      logger?.info("✅ [FacebookPostTool] Successfully obtained page access token");
-
-      // Debug: Check token permissions
-      const debugResponse = await fetch(
-        `https://graph.facebook.com/v19.0/debug_token?input_token=${pageAccessToken}&access_token=${userAccessToken}`
-      );
-      const debugData = await debugResponse.json();
-      logger?.info("🔍 [FacebookPostTool] Page token debug info:", {
-        scopes: debugData.data?.scopes,
-        isValid: debugData.data?.is_valid,
-        userId: debugData.data?.user_id,
-      });
-
-      // Step 2: Post to Facebook Page using Page Access Token
       logger?.info("🌐 [FacebookPostTool] Posting to Facebook Page", { pageId });
 
       const response = await fetch(

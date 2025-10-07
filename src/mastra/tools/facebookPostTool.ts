@@ -31,15 +31,6 @@ export const postToFacebookTool = createTool({
     }
 
     try {
-      // Debug: Check what permissions this page token actually has
-      const debugResponse = await fetch(
-        `https://graph.facebook.com/v19.0/me/permissions?access_token=${pageAccessToken}`
-      );
-      const permissionsData = await debugResponse.json();
-      logger?.info("🔍 [FacebookPostTool] Page token permissions:", {
-        permissions: permissionsData.data,
-      });
-
       logger?.info("🌐 [FacebookPostTool] Posting to Facebook Page", { pageId });
 
       const response = await fetch(

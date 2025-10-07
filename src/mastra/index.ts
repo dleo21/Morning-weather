@@ -8,7 +8,11 @@ import { NonRetriableError } from "inngest";
 import { z } from "zod";
 
 import { sharedPostgresStorage } from "./storage";
-import { inngest, inngestServe } from "./inngest";
+import { inngest, inngestServe, registerCronWorkflow } from "./inngest";
+import { weatherPostAgent } from "./agents/weatherPostAgent";
+import { weatherPostWorkflow } from "./workflows/weatherPostWorkflow";
+import { getWeatherTool } from "./tools/weatherTool";
+import { getTyphoonAlertTool } from "./tools/typhoonAlertTool";
 
 class ProductionPinoLogger extends MastraLogger {
   protected logger: pino.Logger;
@@ -53,13 +57,13 @@ class ProductionPinoLogger extends MastraLogger {
 
 export const mastra = new Mastra({
   storage: sharedPostgresStorage,
-  agents: {},
-  workflows: {},
+  agents: { weatherPostAgent },
+  workflows: { weatherPostWorkflow },
   mcpServers: {
     allTools: new MCPServer({
       name: "allTools",
       version: "1.0.0",
-      tools: {},
+      tools: { getWeatherTool, getTyphoonAlertTool },
     }),
   },
   bundler: {
@@ -151,3 +155,11 @@ if (Object.keys(mastra.getAgents()).length > 1) {
     "More than 1 agents found. Currently, more than 1 agents are not supported in the UI, since doing so will cause app state to be inconsistent.",
   );
 }
+
+// Register the weather post workflow as a cron job
+// Use environment variables for schedule configuration with defaults
+// Default: Every day at 8:00 AM Manila Time (Asia/Manila timezone)
+registerCronWorkflow(
+  `TZ=${process.env.SCHEDULE_CRON_TIMEZONE || "Asia/Manila"} ${process.env.SCHEDULE_CRON_EXPRESSION || "0 8 * * *"}`,
+  weatherPostWorkflow
+);
